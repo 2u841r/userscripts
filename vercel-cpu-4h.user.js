@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Vercel Fluid CPU 4h Checker
 // @namespace    local.vercel-cpu-check
-// @version      2.0.0
+// @version      2.1.0
 // @description  Rolling 30-day Fluid Active CPU check vs 4h limit, with day-by-day forecast
 // @match        https://vercel.com/*
 // @run-at       document-idle
@@ -15,7 +15,7 @@
   const LIMIT_HOURS = 4;
   const WINDOW_DAYS = 30; // rolling window length
   const AVG_DAYS = 7; // recent complete days used to estimate future daily usage
-  const FORECAST_ROWS = 7; // day-by-day rows shown
+  const FORECAST_ROWS = 30; // day-by-day rows shown (scrollable)
   // ----------------
 
   const LIMIT_SEC = LIMIT_HOURS * 3600;
@@ -219,7 +219,7 @@
 
     const body = document.createElement('div');
     body.className = 'vcpu-body';
-    Object.assign(body.style, { padding: '8px 12px', whiteSpace: 'pre' });
+    Object.assign(body.style, { padding: '8px 12px', whiteSpace: 'pre', maxHeight: '75vh', overflowY: 'auto', userSelect: 'text' });
 
     const setMin = (min) => {
       body.style.display = min ? 'none' : '';
@@ -303,8 +303,12 @@
       L.push('Next days (old day drops, new day = avg)');
       L.push('Date     Drops       Window     %');
       for (const w of f.rows) {
+        const tags = [];
+        if (w === f.peak) tags.push('<peak');
+        if (f.avg && w.dropped > 1.5 * f.avg) tags.push(`<${dmy(w.end - WINDOW_DAYS * DAY)} spike drops`);
+        if (w.total > LIMIT_SEC) tags.push('<OVER');
         L.push(
-          `${dmy(w.end).padEnd(8)} ${('-' + fmt(w.dropped)).padStart(9)}  ${fmt(w.total).padStart(9)}  ${((w.total / LIMIT_SEC) * 100).toFixed(0).padStart(3)}%`
+          `${dmy(w.end).padEnd(8)} ${('-' + fmt(w.dropped)).padStart(9)}  ${fmt(w.total).padStart(9)}  ${((w.total / LIMIT_SEC) * 100).toFixed(0).padStart(3)}% ${tags.join(' ')}`.trimEnd()
         );
       }
       L.push(sep);
